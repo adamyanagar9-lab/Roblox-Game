@@ -14,9 +14,14 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install Rojo
-        uses: rojo-rbx/setup-rojo@v1
-        with:
-          version: "7.4.4"
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error \
+            "https://github.com/rojo-rbx/rojo/releases/download/v7.4.4/rojo-7.4.4-linux-x86_64.zip" \
+            --output rojo.zip
+          unzip rojo.zip -d rojo-bin
+          sudo install rojo-bin/rojo /usr/local/bin/rojo
+          rojo --version
 
       - name: Build Roblox place file
         run: rojo build default.project.json --output game.rbxlx
