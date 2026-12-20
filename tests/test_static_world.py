@@ -1,7 +1,7 @@
 import json, pathlib, unittest, xml.etree.ElementTree as ET
-ROOT=pathlib.Path(__file__).resolve().parent
+ROOT=pathlib.Path(__file__).resolve().parents[1]
 class StaticWorldContract(unittest.TestCase):
- def setUp(self): self.root=ET.parse(ROOT/"map.rbxmx").getroot(); self.world=list(self.root)[0]
+ def setUp(self): self.root=ET.parse(ROOT/"src/world/WizardDuelsMap.rbxmx").getroot(); self.world=list(self.root)[0]
  def prop(self,item,name): return item.find('./Properties/*[@name="'+name+'"]')
  def test_map_contains_eight_real_arena_models(self):
   models={self.prop(x,"Name").text:x for x in self.world.findall('./Item[@class="Model"]')}
@@ -21,6 +21,6 @@ class StaticWorldContract(unittest.TestCase):
  def test_paths_and_spawn_remain(self):
   names=[self.prop(x,"Name").text for x in self.world.findall('./Item[@class="Part"]')]
   for n in ["Moonlit","Ember","Thorn","Frost","Storm","Crystal","Shadow","Celestial"]: self.assertTrue(any(n+"Path" in k for k in names),n+" path missing")
-  spawn=ET.parse(ROOT/"HubSpawn.rbxmx").getroot().find('./Item')
+  spawn=ET.parse(ROOT/"src/world/HubSpawn.rbxmx").getroot().find('./Item')
   self.assertEqual(spawn.attrib["class"],"SpawnLocation"); self.assertEqual(spawn.find('./Properties/bool[@name="Enabled"]').text,"true"); self.assertEqual(spawn.find('./Properties/bool[@name="Neutral"]').text,"true")
 if __name__=="__main__": unittest.main()
