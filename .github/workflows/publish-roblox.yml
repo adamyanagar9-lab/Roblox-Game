@@ -13,6 +13,9 @@ jobs:
       - name: Check out project
         uses: actions/checkout@v4
 
+      - name: Test spawn safety contract
+        run: python tests/test_spawn_contract.py
+
       - name: Install Rojo
         run: |
           set -euo pipefail

@@ -93,16 +93,46 @@ end
 part("WizardTowerBase", Vector3.new(8, 12, 8), Vector3.new(0, 7, 22), dark, Enum.Material.Slate)
 part("TowerCap", Vector3.new(12, 1, 12), Vector3.new(0, 13.5, 22), gold, Enum.Material.Metal)
 
--- Only load characters after the map and SpawnLocation are fully in Workspace.
 local function loadCharacter(player)
-    if player.Parent == Players then
+    if player.Parent ~= Players then
+        return
+    end
+
+    player.RespawnLocation = spawn
+    local success, message = pcall(function()
         player:LoadCharacter()
+    end)
+    if not success then
+        warn(("Wizard Duels could not load character for %s: %s"):format(player.Name, tostring(message)))
     end
 end
 
-Players.PlayerAdded:Connect(loadCharacter)
-for _, player in ipairs(Players:GetPlayers()) do
-    task.spawn(loadCharacter, player)
+local function setupPlayer(player)
+    player.RespawnLocation = spawn
+    player.CharacterAdded:Connect(function(character)
+        local root = character:WaitForChild("HumanoidRootPart", 10)
+        if root and character.Parent then
+            character:PivotTo(spawn.CFrame * CFrame.new(0, 5, 0))
+        end
+
+        local humanoid = character:WaitForChild("Humanoid", 10)
+        if humanoid then
+            humanoid.Died:Once(function()
+                task.delay(Players.RespawnTime, function()
+                    if player.Parent == Players then
+                        loadCharacter(player)
+                    end
+                end)
+            end)
+        end
+    end)
+
+    loadCharacter(player)
 end
 
-print("Wizard Duels map generated before character loading; hub spawn is ready.")
+Players.PlayerAdded:Connect(setupPlayer)
+for _, player in ipairs(Players:GetPlayers()) do
+    task.spawn(setupPlayer, player)
+end
+
+print("Wizard Duels map generated; players are assigned to the hub spawn with respawn recovery.")
