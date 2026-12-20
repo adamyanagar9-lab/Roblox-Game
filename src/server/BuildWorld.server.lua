@@ -1,14 +1,21 @@
 -- Wizard Duels: lightweight starter map.
--- Geometry is deliberately simple and anchored for mobile performance.
+-- Build the map before loading characters so players cannot spawn into the void.
+local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local Lighting = game:GetService("Lighting")
 
-Workspace:ClearAllChildren()
+Players.CharacterAutoLoads = false
 Workspace.FallenPartsDestroyHeight = -80
 Lighting.ClockTime = 17.5
 Lighting.Brightness = 2
 Lighting.Ambient = Color3.fromRGB(105, 100, 145)
 Lighting.OutdoorAmbient = Color3.fromRGB(125, 115, 160)
+
+-- Remove only previously generated map content; do not clear the whole Workspace.
+local oldMap = Workspace:FindFirstChild("WizardDuelsMap")
+if oldMap then oldMap:Destroy() end
+local oldSpawn = Workspace:FindFirstChild("HubSpawn")
+if oldSpawn then oldSpawn:Destroy() end
 
 local map = Instance.new("Folder")
 map.Name = "WizardDuelsMap"
@@ -35,12 +42,10 @@ local grass = Color3.fromRGB(47, 83, 68)
 local violet = Color3.fromRGB(125, 91, 190)
 local gold = Color3.fromRGB(207, 174, 103)
 
--- Broad island and central hub. The hub is deliberately above the island surface.
 part("FloatingIsland", Vector3.new(190, 8, 190), Vector3.new(0, -5, 0), grass, Enum.Material.Grass)
 part("HubStone", Vector3.new(42, 2, 42), Vector3.new(0, 0, 0), stone, Enum.Material.Slate)
 part("SpawnPlatform", Vector3.new(12, 1, 12), Vector3.new(0, 1.5, 0), dark, Enum.Material.Basalt)
 
--- Keep the spawn point directly under Workspace so Roblox always discovers it.
 local spawn = Instance.new("SpawnLocation")
 spawn.Name = "HubSpawn"
 spawn.Size = Vector3.new(7, 1, 7)
@@ -53,7 +58,6 @@ spawn.Material = Enum.Material.Neon
 spawn.Enabled = true
 spawn.Parent = Workspace
 
--- Three compact dueling grounds around the central hub.
 local arenas = {
     {name = "Moonlit Arena", x = 0, z = -58, tint = Color3.fromRGB(103, 120, 170)},
     {name = "Ember Arena", x = 58, z = 0, tint = Color3.fromRGB(175, 104, 75)},
@@ -67,34 +71,38 @@ for _, arena in ipairs(arenas) do
     local center = Vector3.new(arena.x, 0, arena.z)
     part("ArenaBase", Vector3.new(34, 2, 34), center, stone, Enum.Material.Slate, model)
     part("DuelFloor", Vector3.new(27, 0.5, 27), center + Vector3.new(0, 1.25, 0), arena.tint, Enum.Material.SmoothPlastic, model)
-
     for _, offset in ipairs({
-        Vector3.new(0, 1.8, -15),
-        Vector3.new(0, 1.8, 15),
-        Vector3.new(-15, 1.8, 0),
-        Vector3.new(15, 1.8, 0),
+        Vector3.new(0, 1.8, -15), Vector3.new(0, 1.8, 15),
+        Vector3.new(-15, 1.8, 0), Vector3.new(15, 1.8, 0),
     }) do
         part("RingMarker", Vector3.new(2, 2, 2), center + offset, gold, Enum.Material.Metal, model)
     end
-
     for _, side in ipairs({-1, 1}) do
         part("PlayerStart", Vector3.new(4, 0.5, 4), center + Vector3.new(side * 8, 1.75, 0), violet, Enum.Material.Neon, model)
     end
 end
 
--- Sparse decorative monoliths around the island edge.
 for _, pos in ipairs({
-    Vector3.new(-78, 2, -65),
-    Vector3.new(78, 2, -65),
-    Vector3.new(-78, 2, 65),
-    Vector3.new(78, 2, 65),
+    Vector3.new(-78, 2, -65), Vector3.new(78, 2, -65),
+    Vector3.new(-78, 2, 65), Vector3.new(78, 2, 65),
 }) do
     part("RuneMonolith", Vector3.new(3, 12, 3), pos, dark, Enum.Material.Slate)
     part("RuneLight", Vector3.new(0.5, 5, 0.5), pos + Vector3.new(0, 1, -1.6), violet, Enum.Material.Neon)
 end
 
--- Central landmark.
 part("WizardTowerBase", Vector3.new(8, 12, 8), Vector3.new(0, 7, 22), dark, Enum.Material.Slate)
 part("TowerCap", Vector3.new(12, 1, 12), Vector3.new(0, 13.5, 22), gold, Enum.Material.Metal)
 
-print("Wizard Duels map generated; hub spawn is registered directly in Workspace.")
+-- Only load characters after the map and SpawnLocation are fully in Workspace.
+local function loadCharacter(player)
+    if player.Parent == Players then
+        player:LoadCharacter()
+    end
+end
+
+Players.PlayerAdded:Connect(loadCharacter)
+for _, player in ipairs(Players:GetPlayers()) do
+    task.spawn(loadCharacter, player)
+end
+
+print("Wizard Duels map generated before character loading; hub spawn is ready.")
