@@ -2,37 +2,23 @@ import json
 import pathlib
 import unittest
 import xml.etree.ElementTree as ET
-
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-
+ROOT=pathlib.Path(__file__).resolve().parents[1]
 class StaticWorldContract(unittest.TestCase):
-    def test_rojo_maps_static_world_and_spawn_directly_under_workspace(self):
-        project = json.loads((ROOT / "default.project.json").read_text())
-        workspace = project["tree"]["Workspace"]
-        self.assertEqual(workspace["WizardDuelsMap"]["$path"], "src/world/WizardDuelsMap.rbxmx")
-        self.assertEqual(workspace["HubSpawn"]["$path"], "src/world/HubSpawn.rbxmx")
-        self.assertFalse(workspace["$properties"]["StreamingEnabled"])
-        self.assertNotIn("ServerScriptService", project["tree"])
-
-    def test_static_map_contains_solid_geometry(self):
-        root = ET.parse(ROOT / "src/world/WizardDuelsMap.rbxmx").getroot()
-        model = root.find("./Item")
-        self.assertEqual(model.attrib["class"], "Model")
-        parts = model.findall("./Item")
-        self.assertGreaterEqual(len(parts), 30)
-        names = [p.find('./Properties/string[@name="Name"]').text for p in parts]
-        self.assertIn("FloatingIsland", names)
-        self.assertIn("Moonlit Arena Floor", names)
-        self.assertIn("Ember Arena Floor", names)
-        self.assertIn("Thorn Arena Floor", names)
-
-    def test_spawn_is_a_root_workspace_spawn_location(self):
-        root = ET.parse(ROOT / "src/world/HubSpawn.rbxmx").getroot()
-        spawn = root.find("./Item")
-        self.assertEqual(spawn.attrib["class"], "SpawnLocation")
-        props = spawn.find("./Properties")
-        self.assertEqual(props.find('./bool[@name="Enabled"]').text, "true")
-        self.assertEqual(props.find('./bool[@name="Neutral"]').text, "true")
-
-if __name__ == "__main__":
-    unittest.main()
+ def test_rojo_mapping_streaming_and_no_runtime_builder(self):
+  p=json.loads((ROOT/"default.project.json").read_text()); w=p["tree"]["Workspace"]
+  self.assertEqual(w["WizardDuelsMap"]["$path"],"src/world/WizardDuelsMap.rbxmx"); self.assertEqual(w["HubSpawn"]["$path"],"src/world/HubSpawn.rbxmx")
+  self.assertTrue(w["$properties"]["StreamingEnabled"]); self.assertNotIn("ServerScriptService",p["tree"])
+ def test_eight_arenas_and_walkable_large_map(self):
+  r=ET.parse(ROOT/"src/world/WizardDuelsMap.rbxmx").getroot(); ps=r.findall('.//Item[@class="Part"]'); names=[x.find('./Properties/string[@name="Name"]').text for x in ps]
+  models=[x.find('./Properties/string[@name="Name"]').text for x in r.findall('.//Item[@class="Model"]')]
+  self.assertLessEqual(len(ps),150); self.assertGreaterEqual(len(ps),100); self.assertIn("FloatingIsland",names); self.assertIn("CentralHubStone",names)
+  for n in ["Moonlit","Ember","Thorn","Frost","Storm","Crystal","Shadow","Celestial"]:
+   for suffix in ["ArenaFloor","PlayerPadA","PlayerPadB","PathX","PathZ"]: self.assertIn(n+suffix,names)
+   self.assertIn(n+"Arena",models)
+  island=next(x for x in ps if x.find('./Properties/string[@name="Name"]').text=="FloatingIsland"); size=island.find('./Properties/Vector3[@name="Size"]')
+  self.assertGreaterEqual(float(size.find('X').text),400); self.assertGreaterEqual(float(size.find('Z').text),400)
+  for x in ps: self.assertEqual(x.find('./Properties/bool[@name="Anchored"]').text,"true")
+ def test_spawn_remains_enabled_neutral_spawnlocation(self):
+  r=ET.parse(ROOT/"src/world/HubSpawn.rbxmx").getroot(); s=r.find('./Item'); self.assertEqual(s.attrib['class'],'SpawnLocation'); p=s.find('./Properties')
+  self.assertEqual(p.find('./bool[@name="Enabled"]').text,'true'); self.assertEqual(p.find('./bool[@name="Neutral"]').text,'true')
+if __name__=="__main__": unittest.main()
