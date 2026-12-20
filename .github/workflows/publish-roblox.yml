@@ -92,6 +92,14 @@ jobs:
               if [ "$is_published" = "true" ]; then
                 revision=$(echo "$status" | jq -r '.response.revisionId // "unknown"')
                 echo "Successfully published place revision $revision."
+                echo "Restarting outdated servers for place ${ROBLOX_PLACE_ID}..."
+                restart=$(curl --fail-with-body --silent --show-error \
+                  --request POST \
+                  --url "https://apis.roblox.com/cloud/v2/universes/${ROBLOX_UNIVERSE_ID}:restartServers" \
+                  --header "x-api-key: ${ROBLOX_API_KEY}" \
+                  --header "Content-Type: application/json" \
+                  --data "{\"placeIds\":[${ROBLOX_PLACE_ID}],\"closeAllVersions\":false,\"bleedOffServers\":false}")
+                echo "Roblox accepted the outdated-server restart request: $restart"
                 exit 0
               fi
               echo "Roblox operation finished but did not confirm publication:"
