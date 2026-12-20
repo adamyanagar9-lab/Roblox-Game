@@ -23,4 +23,12 @@ class StaticWorldContract(unittest.TestCase):
   for n in ["Moonlit","Ember","Thorn","Frost","Storm","Crystal","Shadow","Celestial"]: self.assertTrue(any(n+"Path" in k for k in names),n+" path missing")
   spawn=ET.parse(ROOT/"src/world/HubSpawn.rbxmx").getroot().find('./Item')
   self.assertEqual(spawn.attrib["class"],"SpawnLocation"); self.assertEqual(spawn.find('./Properties/bool[@name="Enabled"]').text,"true"); self.assertEqual(spawn.find('./Properties/bool[@name="Neutral"]').text,"true")
+
+ def test_map_model_is_persistent_for_mobile_streaming(self):
+  map_model=self.root.find('./Item')
+  self.assertEqual(self.prop(map_model,"Name").text,"WizardDuelsMap")
+  mode=self.prop(map_model,"ModelStreamingMode")
+  self.assertIsNotNone(mode)
+  self.assertEqual(mode.text,"2", "Map must use ModelStreamingMode.Persistent")
+
 if __name__=="__main__": unittest.main()

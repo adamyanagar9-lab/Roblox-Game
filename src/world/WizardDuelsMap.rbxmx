@@ -3,6 +3,7 @@
   <Item class="Model" referent="RBX0">
     <Properties>
       <string name="Name">WizardDuelsMap</string>
+      <token name="ModelStreamingMode">2</token>
     </Properties>
     <Item class="Part" referent="RBX0">
       <Properties>

@@ -32,22 +32,42 @@ jobs:
           python - <<'PY'
           import xml.etree.ElementTree as ET
           root = ET.parse("game.rbxlx").getroot()
-          classes = [item.attrib.get("class") for item in root.findall(".//Item")]
-          assert classes.count("Part") >= 30, f"Expected static map geometry, found {classes.count('Part')} Parts"
-          assert classes.count("SpawnLocation") == 1, f"Expected exactly one Workspace SpawnLocation, found {classes.count('SpawnLocation')}"
-          print(f"Verified built place: {classes.count('Part')} Parts and one SpawnLocation")
+          def name(item):
+              prop = item.find('./Properties/string[@name="Name"]')
+              return prop.text if prop is not None else None
+          data_model = next(item for item in root.findall('./Item') if item.attrib.get("class") == "DataModel")
+          workspace = next(item for item in data_model.findall('./Item') if item.attrib.get("class") == "Workspace")
+          map_model = next(item for item in workspace.findall('./Item') if item.attrib.get("class") == "Model" and name(item) == "WizardDuelsMap")
+          arenas = {name(item) for item in map_model.findall('./Item') if item.attrib.get("class") == "Model"}
+          expected = {n + "Arena" for n in ["Moonlit", "Ember", "Thorn", "Frost", "Storm", "Crystal", "Shadow", "Celestial"]}
+          assert arenas == expected, f"Workspace map hierarchy missing arenas: {sorted(expected - arenas)}; found {sorted(arenas)}"
+          stream_mode = map_model.find('./Properties/token[@name="ModelStreamingMode"]')
+          assert stream_mode is not None and stream_mode.text == "2", "Workspace map must be Persistent (ModelStreamingMode=2)"
+          spawn_count = sum(1 for item in workspace.iter("Item") if item.attrib.get("class") == "SpawnLocation")
+          assert spawn_count == 1, f"Expected exactly one Workspace SpawnLocation, found {spawn_count}"
+          part_count = sum(1 for item in map_model.iter("Item") if item.attrib.get("class") == "Part")
+          assert part_count >= 180, f"Expected the full static map under Workspace.WizardDuelsMap, found {part_count} Parts"
+          print(f"Verified compiled Workspace map: {len(arenas)} arenas, {part_count} Parts, Persistent streaming, one SpawnLocation")
           PY
 
       - name: Publish place with Roblox Assets API
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
           ROBLOX_PLACE_ID: "10576691103"
+          ROBLOX_UNIVERSE_ID: "3841340739"
         run: |
           set -euo pipefail
           if [ -z "${ROBLOX_API_KEY:-}" ]; then
             echo "Missing repository secret ROBLOX_API_KEY."
             exit 1
           fi
+          # Confirm the target place belongs to the expected experience before upload.
+          places=$(curl --fail-with-body --silent --show-error \
+            "https://develop.roblox.com/v1/universes/${ROBLOX_UNIVERSE_ID}/places?isUniverseCreation=false&limit=100&sortOrder=Asc")
+          echo "$places" | jq -e --argjson place "$ROBLOX_PLACE_ID" --argjson universe "$ROBLOX_UNIVERSE_ID" \
+            '.data | any(.[]; .id == $place and .universeId == $universe)' >/dev/null
+          echo "Verified target place ${ROBLOX_PLACE_ID} belongs to universe ${ROBLOX_UNIVERSE_ID}."
+
           response=$(curl --fail-with-body --silent --show-error \
             --request PATCH \
             --url "https://apis.roblox.com/assets/v1/assets/${ROBLOX_PLACE_ID}" \
