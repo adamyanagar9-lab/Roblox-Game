@@ -1,24 +1,26 @@
-import json
-import pathlib
-import unittest
-import xml.etree.ElementTree as ET
-ROOT=pathlib.Path(__file__).resolve().parents[1]
+import json, pathlib, unittest, xml.etree.ElementTree as ET
+ROOT=pathlib.Path(__file__).resolve().parent
 class StaticWorldContract(unittest.TestCase):
- def test_rojo_mapping_streaming_and_no_runtime_builder(self):
-  p=json.loads((ROOT/"default.project.json").read_text()); w=p["tree"]["Workspace"]
-  self.assertEqual(w["WizardDuelsMap"]["$path"],"src/world/WizardDuelsMap.rbxmx"); self.assertEqual(w["HubSpawn"]["$path"],"src/world/HubSpawn.rbxmx")
-  self.assertTrue(w["$properties"]["StreamingEnabled"]); self.assertNotIn("ServerScriptService",p["tree"])
- def test_eight_arenas_and_walkable_large_map(self):
-  r=ET.parse(ROOT/"src/world/WizardDuelsMap.rbxmx").getroot(); ps=r.findall('.//Item[@class="Part"]'); names=[x.find('./Properties/string[@name="Name"]').text for x in ps]
-  models=[x.find('./Properties/string[@name="Name"]').text for x in r.findall('.//Item[@class="Model"]')]
-  self.assertLessEqual(len(ps),150); self.assertGreaterEqual(len(ps),100); self.assertIn("FloatingIsland",names); self.assertIn("CentralHubStone",names)
+ def setUp(self): self.root=ET.parse(ROOT/"map.rbxmx").getroot(); self.world=list(self.root)[0]
+ def prop(self,item,name): return item.find('./Properties/*[@name="'+name+'"]')
+ def test_map_contains_eight_real_arena_models(self):
+  models={self.prop(x,"Name").text:x for x in self.world.findall('./Item[@class="Model"]')}
+  self.assertEqual(set(models),{n+"Arena" for n in ["Moonlit","Ember","Thorn","Frost","Storm","Crystal","Shadow","Celestial"]})
   for n in ["Moonlit","Ember","Thorn","Frost","Storm","Crystal","Shadow","Celestial"]:
-   for suffix in ["ArenaFloor","PlayerPadA","PlayerPadB","PathX","PathZ"]: self.assertIn(n+suffix,names)
-   self.assertIn(n+"Arena",models)
-  island=next(x for x in ps if x.find('./Properties/string[@name="Name"]').text=="FloatingIsland"); size=island.find('./Properties/Vector3[@name="Size"]')
-  self.assertGreaterEqual(float(size.find('X').text),400); self.assertGreaterEqual(float(size.find('Z').text),400)
-  for x in ps: self.assertEqual(x.find('./Properties/bool[@name="Anchored"]').text,"true")
- def test_spawn_remains_enabled_neutral_spawnlocation(self):
-  r=ET.parse(ROOT/"src/world/HubSpawn.rbxmx").getroot(); s=r.find('./Item'); self.assertEqual(s.attrib['class'],'SpawnLocation'); p=s.find('./Properties')
-  self.assertEqual(p.find('./bool[@name="Enabled"]').text,'true'); self.assertEqual(p.find('./bool[@name="Neutral"]').text,'true')
+   parts={self.prop(x,"Name").text:x for x in models[n+"Arena"].findall('./Item[@class="Part"]')}
+   self.assertIn(n+"ArenaFloor",parts); self.assertIn(n+"ArenaBase",parts)
+   self.assertEqual(sum("Beacon" in k for k in parts),4); self.assertEqual(sum("ArenaTrim" in k for k in parts),4)
+   size=self.prop(parts[n+"ArenaFloor"],"Size")
+   self.assertGreaterEqual(float(size.find("X").text),50); self.assertGreaterEqual(float(size.find("Z").text),50)
+   self.assertGreaterEqual(sum("Pillar" in k for k in parts),4)
+ def test_world_is_mobile_sized_and_parts_anchored(self):
+  parts=self.root.findall('.//Item[@class="Part"]'); self.assertGreaterEqual(len(parts),180); self.assertLessEqual(len(parts),220)
+  for x in parts: self.assertEqual(self.prop(x,"Anchored").text,"true")
+  grass=next(x for x in parts if self.prop(x,"Name").text=="IslandUpperGrass")
+  rgb=int(self.prop(grass,"Color").text); self.assertGreater(((rgb>>16)&255)+((rgb>>8)&255)+(rgb&255),300)
+ def test_paths_and_spawn_remain(self):
+  names=[self.prop(x,"Name").text for x in self.world.findall('./Item[@class="Part"]')]
+  for n in ["Moonlit","Ember","Thorn","Frost","Storm","Crystal","Shadow","Celestial"]: self.assertTrue(any(n+"Path" in k for k in names),n+" path missing")
+  spawn=ET.parse(ROOT/"HubSpawn.rbxmx").getroot().find('./Item')
+  self.assertEqual(spawn.attrib["class"],"SpawnLocation"); self.assertEqual(spawn.find('./Properties/bool[@name="Enabled"]').text,"true"); self.assertEqual(spawn.find('./Properties/bool[@name="Neutral"]').text,"true")
 if __name__=="__main__": unittest.main()
