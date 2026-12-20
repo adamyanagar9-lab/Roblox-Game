@@ -35,8 +35,9 @@ jobs:
           def name(item):
               prop = item.find('./Properties/string[@name="Name"]')
               return prop.text if prop is not None else None
-          data_model = next(item for item in root.findall('./Item') if item.attrib.get("class") == "DataModel")
-          workspace = next(item for item in data_model.findall('./Item') if item.attrib.get("class") == "Workspace")
+          root_items = root.findall('./Item')
+          print("Compiled RBXLX root services:", [(item.attrib.get("class"), name(item)) for item in root_items])
+          workspace = next(item for item in root_items if item.attrib.get("class") == "Workspace")
           map_model = next(item for item in workspace.findall('./Item') if item.attrib.get("class") == "Model" and name(item) == "WizardDuelsMap")
           arenas = {name(item) for item in map_model.findall('./Item') if item.attrib.get("class") == "Model"}
           expected = {n + "Arena" for n in ["Moonlit", "Ember", "Thorn", "Frost", "Storm", "Crystal", "Shadow", "Celestial"]}
