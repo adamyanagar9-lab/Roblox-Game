@@ -26,20 +26,54 @@ jobs:
       - name: Build Roblox place file
         run: rojo build default.project.json --output game.rbxlx
 
-      - name: Publish place to Roblox Open Cloud
+      - name: Publish place with Roblox Assets API
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
-          ROBLOX_UNIVERSE_ID: "3841340739"
           ROBLOX_PLACE_ID: "10576691103"
         run: |
           set -euo pipefail
+
           if [ -z "${ROBLOX_API_KEY:-}" ]; then
-            echo "Missing repository secret ROBLOX_API_KEY. Add it under Settings > Secrets and variables > Actions."
+            echo "Missing repository secret ROBLOX_API_KEY."
             exit 1
           fi
-          curl --fail-with-body --silent --show-error \
-            --request POST \
-            --url "https://apis.roblox.com/universes/v1/${ROBLOX_UNIVERSE_ID}/places/${ROBLOX_PLACE_ID}/versions?versionType=Published" \
+
+          response=$(curl --fail-with-body --silent --show-error \
+            --request PATCH \
+            --url "https://apis.roblox.com/assets/v1/assets/${ROBLOX_PLACE_ID}" \
             --header "x-api-key: ${ROBLOX_API_KEY}" \
-            --header "Content-Type: application/octet-stream" \
-            --data-binary "@game.rbxlx"
+            --form-string "request={\"assetId\": ${ROBLOX_PLACE_ID}, \"assetType\": \"Place\", \"published\": true}" \
+            --form "fileContent=@game.rbxlx;type=application/xml")
+
+          echo "Roblox accepted the upload. Waiting for publish operation..."
+          operation_path=$(echo "$response" | jq -r '.path // empty')
+          if [ -z "$operation_path" ]; then
+            echo "Roblox response did not contain an operation path:"
+            echo "$response"
+            exit 1
+          fi
+
+          for attempt in $(seq 1 30); do
+            status=$(curl --fail-with-body --silent --show-error \
+              --header "x-api-key: ${ROBLOX_API_KEY}" \
+              "https://apis.roblox.com/assets/v1/${operation_path}")
+
+            done=$(echo "$status" | jq -r '.done // false')
+            if [ "$done" = "true" ]; then
+              is_published=$(echo "$status" | jq -r '.response.isPublished // false')
+              if [ "$is_published" = "true" ]; then
+                revision=$(echo "$status" | jq -r '.response.revisionId // "unknown"')
+                echo "Successfully published place revision $revision."
+                exit 0
+              fi
+              echo "Roblox operation finished but did not confirm publication:"
+              echo "$status"
+              exit 1
+            fi
+
+            echo "Publish still processing (attempt $attempt/30)..."
+            sleep 10
+          done
+
+          echo "Timed out waiting for Roblox to finish publishing."
+          exit 1
