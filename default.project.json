@@ -3,13 +3,10 @@
   "tree": {
     "$className": "DataModel",
     "Workspace": {
-      "$properties": {
-        "StreamingEnabled": true,
-        "Gravity": 196.2
-      }
+      "$properties": {"StreamingEnabled": false, "Gravity": 196.2},
+      "WizardDuelsMap": {"$path": "src/world/WizardDuelsMap.rbxmx"},
+      "HubSpawn": {"$path": "src/world/HubSpawn.rbxmx"}
     },
-    "ServerScriptService": {
-      "$path": "src/server"
-    }
+    "Lighting": {"$properties": {"ClockTime": 17.5, "Brightness": 2}}
   }
 }

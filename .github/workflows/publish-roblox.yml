@@ -13,8 +13,8 @@ jobs:
       - name: Check out project
         uses: actions/checkout@v4
 
-      - name: Test spawn safety contract
-        run: python tests/test_spawn_contract.py
+      - name: Test static world and spawn contract
+        run: python tests/test_static_world.py
 
       - name: Install Rojo
         run: |
@@ -27,7 +27,16 @@ jobs:
           rojo --version
 
       - name: Build Roblox place file
-        run: rojo build default.project.json --output game.rbxlx
+        run: |
+          rojo build default.project.json --output game.rbxlx
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("game.rbxlx").getroot()
+          classes = [item.attrib.get("class") for item in root.findall(".//Item")]
+          assert classes.count("Part") >= 30, f"Expected static map geometry, found {classes.count('Part')} Parts"
+          assert classes.count("SpawnLocation") == 1, f"Expected exactly one Workspace SpawnLocation, found {classes.count('SpawnLocation')}"
+          print(f"Verified built place: {classes.count('Part')} Parts and one SpawnLocation")
+          PY
 
       - name: Publish place with Roblox Assets API
         env:
@@ -35,19 +44,16 @@ jobs:
           ROBLOX_PLACE_ID: "10576691103"
         run: |
           set -euo pipefail
-
           if [ -z "${ROBLOX_API_KEY:-}" ]; then
             echo "Missing repository secret ROBLOX_API_KEY."
             exit 1
           fi
-
           response=$(curl --fail-with-body --silent --show-error \
             --request PATCH \
             --url "https://apis.roblox.com/assets/v1/assets/${ROBLOX_PLACE_ID}" \
             --header "x-api-key: ${ROBLOX_API_KEY}" \
             --form-string "request={\"assetId\": ${ROBLOX_PLACE_ID}, \"assetType\": \"Place\", \"published\": true}" \
             --form "fileContent=@game.rbxlx;type=application/xml")
-
           echo "Roblox accepted the upload. Waiting for publish operation..."
           operation_path=$(echo "$response" | jq -r '.path // empty')
           if [ -z "$operation_path" ]; then
@@ -55,12 +61,10 @@ jobs:
             echo "$response"
             exit 1
           fi
-
           for attempt in $(seq 1 30); do
             status=$(curl --fail-with-body --silent --show-error \
               --header "x-api-key: ${ROBLOX_API_KEY}" \
               "https://apis.roblox.com/assets/v1/${operation_path}")
-
             done=$(echo "$status" | jq -r '.done // false')
             if [ "$done" = "true" ]; then
               is_published=$(echo "$status" | jq -r '.response.isPublished // false')
@@ -73,10 +77,8 @@ jobs:
               echo "$status"
               exit 1
             fi
-
             echo "Publish still processing (attempt $attempt/30)..."
             sleep 10
           done
-
           echo "Timed out waiting for Roblox to finish publishing."
           exit 1
