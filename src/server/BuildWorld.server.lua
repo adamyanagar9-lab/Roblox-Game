@@ -1,0 +1,87 @@
+-- Wizard Duels: lightweight starter map.
+-- Geometry is deliberately simple and anchored for mobile performance.
+local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
+
+Workspace:ClearAllChildren()
+Workspace.FallenPartsDestroyHeight = -80
+Lighting.ClockTime = 17.5
+Lighting.Brightness = 2
+Lighting.Ambient = Color3.fromRGB(105, 100, 145)
+Lighting.OutdoorAmbient = Color3.fromRGB(125, 115, 160)
+
+local map = Instance.new("Folder")
+map.Name = "WizardDuelsMap"
+map.Parent = Workspace
+
+local function part(name, size, position, color, material, parent, shape)
+    local p = Instance.new("Part")
+    p.Name = name
+    p.Size = size
+    p.Position = position
+    p.Anchored = true
+    p.TopSurface = Enum.SurfaceType.Smooth
+    p.BottomSurface = Enum.SurfaceType.Smooth
+    p.Color = color
+    p.Material = material or Enum.Material.Slate
+    if shape then p.Shape = shape end
+    p.Parent = parent or map
+    return p
+end
+
+local stone = Color3.fromRGB(72, 68, 99)
+local dark = Color3.fromRGB(36, 34, 58)
+local grass = Color3.fromRGB(47, 83, 68)
+local violet = Color3.fromRGB(125, 91, 190)
+local gold = Color3.fromRGB(207, 174, 103)
+
+-- Main island and hub
+part("FloatingIsland", Vector3.new(190, 8, 190), Vector3.new(0, -5, 0), grass, Enum.Material.Grass)
+part("HubStone", Vector3.new(42, 2, 42), Vector3.new(0, 0, 0), stone, Enum.Material.Slate)
+part("SpawnPlatform", Vector3.new(12, 1, 12), Vector3.new(0, 1.5, 0), dark, Enum.Material.Basalt)
+
+local spawn = Instance.new("SpawnLocation")
+spawn.Name = "HubSpawn"
+spawn.Size = Vector3.new(7, 1, 7)
+spawn.Position = Vector3.new(0, 2.5, 0)
+spawn.Anchored = true
+spawn.Neutral = true
+spawn.Duration = 0
+spawn.Color = violet
+spawn.Material = Enum.Material.Neon
+spawn.Parent = map
+
+-- Three compact dueling grounds around the central hub.
+local arenas = {
+    {name = "Moonlit Arena", x = 0, z = -58, tint = Color3.fromRGB(103, 120, 170)},
+    {name = "Ember Arena", x = 58, z = 0, tint = Color3.fromRGB(175, 104, 75)},
+    {name = "Thorn Arena", x = 0, z = 58, tint = Color3.fromRGB(82, 143, 105)},
+}
+
+for _, arena in ipairs(arenas) do
+    local model = Instance.new("Model")
+    model.Name = arena.name
+    model.Parent = map
+    local center = Vector3.new(arena.x, 0, arena.z)
+    part("ArenaBase", Vector3.new(34, 2, 34), center, stone, Enum.Material.Slate, model)
+    part("DuelFloor", Vector3.new(27, 0.5, 27), center + Vector3.new(0, 1.25, 0), arena.tint, Enum.Material.SmoothPlastic, model)
+    -- Low perimeter markers define the ring without obstructing players' view.
+    for _, offset in ipairs({Vector3.new(0, 1.8, -15), Vector3.new(0, 1.8, 15), Vector3.new(-15, 1.8, 0), Vector3.new(15, 1.8, 0)}) do
+        part("RingMarker", Vector3.new(2, 2, 2), center + offset, gold, Enum.Material.Metal, model)
+    end
+    for _, side in ipairs({-1, 1}) do
+        part("PlayerStart", Vector3.new(4, 0.5, 4), center + Vector3.new(side * 8, 1.75, 0), violet, Enum.Material.Neon, model)
+    end
+end
+
+-- Sparse decorative monoliths around the island edge.
+for _, pos in ipairs({Vector3.new(-78, 2, -65), Vector3.new(78, 2, -65), Vector3.new(-78, 2, 65), Vector3.new(78, 2, 65)}) do
+    part("RuneMonolith", Vector3.new(3, 12, 3), pos, dark, Enum.Material.Slate)
+    part("RuneLight", Vector3.new(0.5, 5, 0.5), pos + Vector3.new(0, 1, -1.6), violet, Enum.Material.Neon)
+end
+
+-- A simple central landmark.
+part("WizardTowerBase", Vector3.new(8, 12, 8), Vector3.new(0, 7, 22), dark, Enum.Material.Slate)
+part("TowerCap", Vector3.new(12, 1, 12), Vector3.new(0, 13.5, 22), gold, Enum.Material.Metal)
+
+print("Wizard Duels map generated")

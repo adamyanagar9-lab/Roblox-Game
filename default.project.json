@@ -1,0 +1,15 @@
+{
+  "name": "WizardDuels",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": true,
+        "Gravity": 196.2
+      }
+    },
+    "ServerScriptService": {
+      "$path": "src/server"
+    }
+  }
+}
